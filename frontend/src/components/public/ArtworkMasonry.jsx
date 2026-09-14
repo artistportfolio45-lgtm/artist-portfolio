@@ -161,7 +161,7 @@ const ArtworkMasonryImage = ({ image, title, priority }) => {
   );
 };
 
-const ArtworkMasonryItem = ({ artwork, priority = false, galleryRestoreState = null }) => {
+const ArtworkMasonryItem = ({ artwork, priority = false, galleryRestoreState = null, onNavigate, navigationState = null }) => {
   const image = artwork.images?.[0];
   const title = artwork.title || "Untitled";
   const metadata = [
@@ -172,20 +172,28 @@ const ArtworkMasonryItem = ({ artwork, priority = false, galleryRestoreState = n
     .join(" · ");
 
   const handleRestoreClick = (event) => {
-    if (!galleryRestoreState) return;
-    saveGalleryRestoreState({
-      ...galleryRestoreState,
-      artworkId: artwork._id,
-      scrollY: window.scrollY,
-      anchorOffset: event.currentTarget.closest("[data-gallery-artwork-id]")?.getBoundingClientRect().top,
-    });
+    if (galleryRestoreState) {
+      saveGalleryRestoreState({
+        ...galleryRestoreState,
+        artworkId: artwork._id,
+        scrollY: window.scrollY,
+        anchorOffset: event.currentTarget.closest("[data-gallery-artwork-id]")?.getBoundingClientRect().top,
+      });
+    }
+    onNavigate?.(event);
   };
+  const linkState = navigationState || (galleryRestoreState ? {
+    restoreFromArtwork: true,
+    from: "gallery",
+    returnTo: `${galleryRestoreState.pathname}${galleryRestoreState.search || ""}`,
+    returnState: { restoreFromArtwork: true },
+  } : undefined);
 
   return (
     <article className="artwork-masonry-item" data-gallery-artwork-id={artwork._id}>
       <Link
         to={`/artwork/${artwork._id}`}
-        state={{ restoreFromArtwork: true }}
+        state={linkState}
         onClick={handleRestoreClick}
         aria-label={`View ${title}`}
         className="artwork-masonry-link group block bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2"
@@ -251,6 +259,8 @@ const ArtworkMasonry = ({
   emptyState = null,
   className = "",
   galleryRestoreState = null,
+  onNavigate,
+  navigationState = null,
 }) => {
   const [isMobileLayout, setIsMobileLayout] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches);
 
@@ -276,6 +286,8 @@ const ArtworkMasonry = ({
       artwork={artwork}
       priority={index < priorityCount}
       galleryRestoreState={galleryRestoreState}
+      onNavigate={onNavigate}
+      navigationState={navigationState}
     />
   );
 

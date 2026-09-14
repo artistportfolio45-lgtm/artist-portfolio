@@ -3,6 +3,8 @@ import { buildArtworkSearchSuggestions } from "../utils/artworkSearch";
 import { queryPublicArtworks } from "../utils/artworkCollection";
 
 const PUBLIC_BLOB_URL = "/api/public-portfolio";
+const PUBLIC_PORTFOLIO_CACHE_KEY = "artist-portfolio:public-portfolio:v1";
+const PUBLIC_PORTFOLIO_CACHE_MAX_BYTES = 3_500_000;
 const LEGACY_PORTFOLIO_CACHE_KEYS = [
   "artist-portfolio:portfolio",
   "artist-portfolio:public-data",
@@ -12,6 +14,7 @@ const LEGACY_PORTFOLIO_CACHE_KEYS = [
 ];
 const REVALIDATE_AFTER_MS = 60_000;
 export const ARTWORKS_CHANGED_EVENT = "artist-portfolio:artworks-changed";
+export const PUBLIC_PORTFOLIO_UPDATED_EVENT = "artist-portfolio:public-portfolio-updated";
 
 const emptyPortfolio = {
   schemaVersion: 3,
@@ -29,6 +32,7 @@ const emptyPortfolio = {
 
 let cachedPortfolio = null;
 let cachedEtag = null;
+let cachedPortfolioSource = null;
 let portfolioPromise = null;
 let forceNextRefresh = false;
 let lastValidatedAt = 0;
@@ -158,9 +162,52 @@ export const normalizePortfolio = (data) => {
   };
 };
 
+const cachedPortfolioResult = (source, isStale = false) => ({
+  ...cachedPortfolio,
+  source,
+  isStale,
+});
+
+const persistPortfolio = (portfolio) => {
+  if (typeof window === "undefined" || !portfolio?.snapshotVersion) return;
+  try {
+    const value = JSON.stringify({
+      schemaVersion: 1,
+      savedAt: Date.now(),
+      portfolio,
+    });
+    // Avoid evicting unrelated site storage if an unusually large portfolio
+    // cannot fit in the browser's localStorage quota.
+    if (value.length <= PUBLIC_PORTFOLIO_CACHE_MAX_BYTES) {
+      window.localStorage.setItem(PUBLIC_PORTFOLIO_CACHE_KEY, value);
+    }
+  } catch {
+    // Private browsing and full storage are supported: the site simply uses
+    // its in-memory cache for that visit.
+  }
+};
+
+const restorePersistedPortfolio = () => {
+  if (typeof window === "undefined") return;
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(PUBLIC_PORTFOLIO_CACHE_KEY) || "null");
+    if (stored?.schemaVersion !== 1 || !stored.portfolio || !Array.isArray(stored.portfolio.artworks)) return;
+    const portfolio = normalizePortfolio(stored.portfolio);
+    if (!portfolio.snapshotVersion) return;
+    cachedPortfolio = portfolio;
+    cachedEtag = `"${portfolio.snapshotVersion}"`;
+    cachedPortfolioSource = "local-cache";
+  } catch {
+    // A corrupted cache is never allowed to block the live public portfolio.
+    try { window.localStorage.removeItem(PUBLIC_PORTFOLIO_CACHE_KEY); } catch { /* noop */ }
+  }
+};
+
+restorePersistedPortfolio();
+
 const loadBlobPortfolio = async ({ forceRefresh = false } = {}) => {
   const shouldRevalidate = forceRefresh || forceNextRefresh || !cachedPortfolio;
-  if (!shouldRevalidate && cachedPortfolio) return { ...cachedPortfolio, source: "blob", isStale: false };
+  if (!shouldRevalidate && cachedPortfolio) return cachedPortfolioResult(cachedPortfolioSource || "memory");
 
   const headers = { Accept: "application/json" };
   if (cachedEtag) headers["If-None-Match"] = cachedEtag;
@@ -168,16 +215,19 @@ const loadBlobPortfolio = async ({ forceRefresh = false } = {}) => {
   if (response.status === 304 && cachedPortfolio) {
     forceNextRefresh = false;
     lastValidatedAt = Date.now();
-    return { ...cachedPortfolio, source: "blob", isStale: false };
+    cachedPortfolioSource = "blob";
+    return cachedPortfolioResult("blob");
   }
   if (!response.ok) throw new Error(`Public portfolio Blob request failed: ${response.status}`);
   const portfolio = normalizePortfolio(await response.json());
   if (!portfolio.snapshotVersion || !Array.isArray(portfolio.artworks)) throw new Error("Public portfolio Blob response was invalid");
   cachedPortfolio = portfolio;
   cachedEtag = response.headers.get("etag") || `"${portfolio.snapshotVersion}"`;
+  cachedPortfolioSource = "blob";
+  persistPortfolio(portfolio);
   forceNextRefresh = false;
   lastValidatedAt = Date.now();
-  return { ...portfolio, source: "blob", isStale: false };
+  return cachedPortfolioResult("blob");
 };
 
 const loadRenderFallback = async () => {
@@ -190,24 +240,52 @@ const loadRenderFallback = async () => {
   if (!portfolio.snapshotVersion || !Array.isArray(portfolio.artworks)) throw new Error("Render public portfolio response was invalid");
   cachedPortfolio = portfolio;
   cachedEtag = null;
+  cachedPortfolioSource = "render-fallback";
+  persistPortfolio(portfolio);
   forceNextRefresh = false;
   lastValidatedAt = Date.now();
-  return { ...portfolio, source: "render-fallback", isStale: false };
+  return cachedPortfolioResult("render-fallback");
 };
 
-const loadPortfolio = ({ forceRefresh = false } = {}) => {
-  if (!forceRefresh && !forceNextRefresh && cachedPortfolio) {
-    return Promise.resolve({ ...cachedPortfolio, source: "memory", isStale: false });
-  }
+const loadLivePortfolio = ({ forceRefresh = false, allowRenderFallback = false } = {}) => {
   if (portfolioPromise) return portfolioPromise;
+  const previousSnapshotVersion = cachedPortfolio?.snapshotVersion;
   portfolioPromise = loadBlobPortfolio({ forceRefresh })
-    .catch((blobError) => loadRenderFallback().catch((renderError) => {
-      const unavailable = new Error("Public portfolio is unavailable");
-      unavailable.causes = [blobError, renderError];
-      throw unavailable;
-    }))
+    .catch((blobError) => {
+      // Production visitors never wake Render during ordinary browsing or a
+      // background validation. Render is reserved for a visitor's explicit
+      // Retry action; local Vite development still uses it as its data source.
+      if (!allowRenderFallback && !import.meta.env.DEV) throw blobError;
+      return loadRenderFallback().catch((renderError) => {
+        const unavailable = new Error("Public portfolio is unavailable");
+        unavailable.causes = [blobError, renderError];
+        throw unavailable;
+      });
+    })
+    .then((portfolio) => {
+      // A restored snapshot is shown immediately, then updated only when the
+      // live version changed. This prevents a loading flash on every revisit.
+      if (cachedPortfolioSource !== "local-cache" && previousSnapshotVersion && portfolio.snapshotVersion !== previousSnapshotVersion) {
+        window.dispatchEvent(new CustomEvent(ARTWORKS_CHANGED_EVENT));
+        window.dispatchEvent(new CustomEvent(PUBLIC_PORTFOLIO_UPDATED_EVENT, { detail: portfolio }));
+      }
+      return portfolio;
+    })
     .finally(() => { portfolioPromise = null; });
   return portfolioPromise;
+};
+
+const loadPortfolio = ({ forceRefresh = false, allowRenderFallback = false } = {}) => {
+  if (!forceRefresh && !forceNextRefresh && cachedPortfolio) {
+    if (cachedPortfolioSource === "local-cache") {
+      // Stale-while-revalidate: render the last valid public snapshot now and
+      // validate it in the background without ever blocking artwork images.
+      void loadLivePortfolio({ forceRefresh: true });
+      return Promise.resolve(cachedPortfolioResult("local-cache", true));
+    }
+    return Promise.resolve(cachedPortfolioResult("memory"));
+  }
+  return loadLivePortfolio({ forceRefresh, allowRenderFallback });
 };
 
 const queueArtworkRefresh = () => {
@@ -270,7 +348,7 @@ export const publicDataAPI = {
     const result = {
       ...queryPublicArtworks(portfolio.artworks, params),
       source: portfolio.source || "memory",
-      isStale: false,
+      isStale: Boolean(portfolio.isStale),
       generatedAt: portfolio.generatedAt,
       snapshotVersion: portfolio.snapshotVersion,
     };
@@ -305,6 +383,6 @@ export const publicDataAPI = {
 
   retry: async () => {
     forceNextRefresh = true;
-    return loadPortfolio({ forceRefresh: true });
+    return loadPortfolio({ forceRefresh: true, allowRenderFallback: true });
   },
 };

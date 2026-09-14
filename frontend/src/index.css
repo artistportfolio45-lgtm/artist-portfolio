@@ -27,30 +27,30 @@
 @layer base {
   :root {
     /* Current production theme: safe first-visit fallback before settings arrive. */
-    --theme-primary: #202020;
-    --theme-secondary: #F3F3F3;
-    --theme-accent: #0067C0;
-    --theme-accent-light: #3888CE;
-    --theme-accent-dark: #004D90;
+    --theme-primary: #1C1C1E;
+    --theme-secondary: #F8F5F0;
+    --theme-accent: #C9A84C;
+    --theme-accent-light: #D7BA6A;
+    --theme-accent-dark: #A98A37;
     --theme-accent-foreground: #FFFFFF;
-    --theme-accent-readable: #0067C0;
-    --theme-bg: #F3F3F3;
+    --theme-accent-readable: #9A7724;
+    --theme-bg: #F8F5F0;
     --theme-surface: #FFFFFF;
-    --theme-text: #1B1B1B;
-    --theme-muted: #5E5E5E;
-    --theme-border: #DADADA;
-    --theme-primary-rgb: 32 32 32;
-    --theme-secondary-rgb: 243 243 243;
-    --theme-accent-rgb: 0 103 192;
-    --theme-accent-light-rgb: 56 136 206;
-    --theme-accent-dark-rgb: 0 77 144;
-    --theme-bg-rgb: 243 243 243;
+    --theme-text: #1C1C1E;
+    --theme-muted: #4A4A5A;
+    --theme-border: #E8E8E8;
+    --theme-primary-rgb: 28 28 30;
+    --theme-secondary-rgb: 248 245 240;
+    --theme-accent-rgb: 201 168 76;
+    --theme-accent-light-rgb: 215 186 106;
+    --theme-accent-dark-rgb: 169 138 55;
+    --theme-bg-rgb: 248 245 240;
     --theme-surface-rgb: 255 255 255;
-    --theme-text-rgb: 27 27 27;
-    --theme-muted-rgb: 94 94 94;
-    --theme-border-rgb: 218 218 218;
+    --theme-text-rgb: 28 28 30;
+    --theme-muted-rgb: 74 74 90;
+    --theme-border-rgb: 232 232 232;
     --theme-button-radius: 24px;
-    --theme-card-radius: 2px;
+    --theme-card-radius: 10px;
     --public-sidebar-width: clamp(250px, 17vw, 320px);
   }
 
@@ -535,6 +535,11 @@ button:not([data-fixed-button-shape]),
 .featured-artworks-carousel {
   scrollbar-width: none;
   -ms-overflow-style: none;
+  /* Keep gestures inside the horizontal artwork strip while it is touched. */
+  scroll-behavior: auto;
+  scroll-snap-type: none;
+  overscroll-behavior: contain;
+  touch-action: pan-x;
 }
 
 .featured-artworks-carousel::-webkit-scrollbar {

@@ -13,13 +13,13 @@ Visitor -> GET /api/public-portfolio -> Netlify read Function -> current Blob
         -> Cloudinary image URLs load directly from Cloudinary
 ```
 
-If the Blob read is temporarily unavailable, the browser makes one controlled fallback request to Render at `GET /api/public-data`. If both sources fail, the public page keeps its neutral loading/error state and offers Retry; it does not render an old bundled portfolio.
+If the Blob read is temporarily unavailable, the production browser keeps its neutral loading/error state and offers Retry; it does not wake Render automatically. An explicit visitor Retry makes one controlled fallback request to Render at `GET /api/public-data`. Local Vite development continues to use the Render/local backend fallback because it does not run the Netlify Function.
 
 ## Endpoints and storage
 
 - Public: `GET /api/public-portfolio`, redirected to `/.netlify/functions/public-portfolio`.
 - Netlify write: `POST /.netlify/functions/sync-public-portfolio`, authenticated with HMAC-SHA256.
-- Render fallback: `GET /api/public-data`, sanitized and read-only.
+- Render fallback: `GET /api/public-data`, sanitized and read-only, used only by an explicit production Retry or local development.
 - Admin retry/initial seed: `POST /api/public-data/sync`, JWT-protected and admin-only.
 - Explicit SEO regeneration: `POST /api/public-data/rebuild-seo`, admin-only and requiring `{ "confirmation": "REGENERATE_SEO" }`.
 - Blob store/key: `portfolio-public-data/current`.
@@ -89,7 +89,7 @@ Deletion ordering is MongoDB change, authoritative Blob sync, then Cloudinary cl
 - Credit-based usage: team **Usage & billing -> General -> Credit usage breakdown -> Compute**; use **Usage & billing -> Account usage insights -> Compute** for trends, and project **Logs & Metrics -> Observability** for request-level details.
 - Legacy Free-plan usage: project **Project configuration -> Functions -> Overview -> Usage**, with per-function details under **Logs & Metrics -> Functions**.
 
-The frontend makes one snapshot request, shares the promise/data in memory across public views, uses ETag conditional validation, and does not poll. Images remain direct Cloudinary requests. Netlify Functions do not query MongoDB, and ordinary Blob success avoids Render entirely.
+The frontend makes one snapshot request, shares the promise/data in memory across public views, uses ETag conditional validation, and does not poll. Images remain direct Cloudinary requests. Netlify Functions do not query MongoDB, and ordinary public browsing—including background validation—avoids Render entirely.
 
 ## Security and reliability
 

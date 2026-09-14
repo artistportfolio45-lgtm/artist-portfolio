@@ -105,6 +105,17 @@ const GalleryPage = () => {
     }
   }, [applyResult, availability, category, page, search, sortValue, year]);
 
+  const retryArtworks = useCallback(async () => {
+    // Render is an explicit recovery path only. Ordinary public browsing stays
+    // Netlify-only so a transient public-data issue cannot wake the backend.
+    try {
+      await publicDataAPI.retry();
+    } catch {
+      // fetchArtworks below keeps the normal error state if recovery failed.
+    }
+    fetchArtworks(page);
+  }, [fetchArtworks, page]);
+
   useEffect(() => {
     publicDataAPI.getCategories()
       .then(setCategories)
@@ -363,26 +374,31 @@ const GalleryPage = () => {
 
   useEffect(() => {
     if (!gridRef.current || !restoreRequestedRef.current || !activeArtworkIdRef.current) return;
+    const saved = readGalleryRestoreState();
+    const savedPage = normalizeGalleryPage(saved?.page, 1);
+    // Do not restore against the initial page while the saved URL/filter state
+    // is still being applied. That could select the wrong anchor and prevent
+    // the correct page from restoring on the next render.
+    if (loading || page !== savedPage || location.search !== (saved?.search || "")) return;
     if (restorePendingRef.current) return;
     restorePendingRef.current = true;
     const anchor = gridRef.current.querySelector(`${GALLERY_RESTORE_ANCHOR_SELECTOR}[data-gallery-artwork-id="${activeArtworkIdRef.current}"]`);
     if (!anchor) {
       requestAnimationFrame(() => {
         restorePendingRef.current = false;
-        const fallback = gridRef.current?.querySelector(GALLERY_RESTORE_ANCHOR_SELECTOR);
-        if (fallback) {
-          fallback.scrollIntoView({ block: "start" });
-        }
+        const currentSaved = readGalleryRestoreState();
+        window.scrollTo({ top: Math.max(0, Number(currentSaved?.scrollY) || 0), left: 0, behavior: "auto" });
+        clearGalleryRestoreState();
       });
       return;
     }
 
     const restorePosition = () => {
       const rect = anchor.getBoundingClientRect();
-      const saved = readGalleryRestoreState();
+      const currentSaved = readGalleryRestoreState();
       const targetY = galleryRestoreTargetY({
-        savedScrollY: saved?.scrollY,
-        savedAnchorOffset: saved?.anchorOffset,
+        savedScrollY: currentSaved?.scrollY,
+        savedAnchorOffset: currentSaved?.anchorOffset,
         currentScrollY: window.scrollY,
         currentAnchorOffset: rect.top,
       });
@@ -392,7 +408,7 @@ const GalleryPage = () => {
     };
 
     requestAnimationFrame(() => restorePosition());
-  }, [artworks, page]);
+  }, [artworks, loading, location.search, page]);
 
   useEffect(() => {
     const resultPage = normalizeGalleryPage(pagination.page, 0);
@@ -675,7 +691,7 @@ const GalleryPage = () => {
                 {artworks.length ? "Gallery refresh failed" : "Gallery unavailable"}
               </p>
               <p className="mt-2 text-sm text-slate/80">{error}</p>
-              <button type="button" onClick={() => fetchArtworks(page)} className="btn-secondary mt-4">
+              <button type="button" onClick={retryArtworks} className="btn-secondary mt-4">
                 Retry
               </button>
             </div>

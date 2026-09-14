@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 const BackButton = ({
   fallbackTo = "/",
@@ -8,8 +8,18 @@ const BackButton = ({
   className = "",
 }) => {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleBack = () => {
+    const returnTo = location.state?.returnTo;
+    if (returnTo) {
+      navigate(returnTo, {
+        replace: true,
+        state: location.state?.returnState,
+      });
+      return;
+    }
+
     if (window.history.state?.idx > 0) {
       navigate(-1);
       return;

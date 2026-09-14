@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { cloudinaryThumbnailUrl, galleryThumbnailWidths, imageAspectRatio } from "../../utils/imageDelivery";
 
-const ArtworkCard = ({ artwork, variant, onPreview, priority = false }) => {
+const ArtworkCard = ({ artwork, variant, onPreview, onNavigate, navigationState, priority = false }) => {
   const image = artwork.images?.[0];
   const rawTitle = String(artwork.title || "").trim();
   const title = rawTitle || "Artwork";
@@ -47,6 +47,8 @@ const ArtworkCard = ({ artwork, variant, onPreview, priority = false }) => {
         >
           <Link
             to={`/artwork/${artwork._id}`}
+            state={navigationState}
+            onClick={onNavigate}
             aria-label={`View ${title}`}
             className="block h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold"
           >
@@ -97,6 +99,8 @@ const ArtworkCard = ({ artwork, variant, onPreview, priority = false }) => {
               </button>
               <Link
                 to={`/artwork/${artwork._id}`}
+                state={navigationState}
+                onClick={onNavigate}
                 className="inline-flex min-h-11 items-center justify-center bg-theme-primary-95 px-3 py-2 text-center text-xs font-label uppercase tracking-widest text-white transition-colors hover:bg-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
               >
                 Details
@@ -113,6 +117,8 @@ const ArtworkCard = ({ artwork, variant, onPreview, priority = false }) => {
     <article className="group animate-fade-in">
       <Link
         to={`/artwork/${artwork._id}`}
+        state={navigationState}
+        onClick={onNavigate}
         aria-label={`View ${title}`}
         className="relative block overflow-hidden bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2"
       >

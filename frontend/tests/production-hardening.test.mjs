@@ -4,22 +4,26 @@ import test from "node:test";
 
 const source = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("public runtime data is Blob-first, shared in memory, ETag-aware, and Render-backed", async () => {
+test("public runtime data is Blob-first, persistent-cache-aware, ETag-aware, and only uses Render on an explicit retry", async () => {
   const data = await source("src/services/publicDataService.js");
   assert.match(data, /PUBLIC_BLOB_URL = "\/api\/public-portfolio"/);
   assert.match(data, /if \(portfolioPromise\) return portfolioPromise/);
   assert.match(data, /If-None-Match/);
   assert.match(data, /response\.status === 304/);
   assert.match(data, /api\.get\("\/public-data"/);
+  assert.match(data, /allowRenderFallback/);
+  assert.match(data, /!allowRenderFallback && !import\.meta\.env\.DEV/);
   assert.match(data, /cachedPortfolio/);
-  assert.match(data, /localStorage\.removeItem/);
+  assert.match(data, /PUBLIC_PORTFOLIO_CACHE_KEY/);
+  assert.match(data, /PUBLIC_PORTFOLIO_UPDATED_EVENT/);
+  assert.match(data, /localStorage\.setItem\(PUBLIC_PORTFOLIO_CACHE_KEY/);
+  assert.match(data, /Stale-while-revalidate/);
   assert.doesNotMatch(data, /\/data\/portfolio\.json/);
-  assert.doesNotMatch(data, /localStorage\.setItem/);
   assert.doesNotMatch(data, /scheduleArtworkRetry|setInterval/);
-  assert.match(data, /isStale: false/);
+  assert.match(data, /isStale: Boolean\(portfolio\.isStale\)/);
 });
 
-test("Blob and Render failure leaves a graceful retry state without static artwork flash", async () => {
+test("a Blob failure leaves a graceful explicit Retry state without static artwork flash", async () => {
   const [data, gallery] = await Promise.all([
     source("src/services/publicDataService.js"),
     source("src/pages/public/GalleryPage.jsx"),
@@ -103,6 +107,12 @@ test("Button Shape is applied to plain controls as well as shared button classes
   assert.match(css, /border-radius: var\(--theme-button-radius\) !important/);
 });
 
+test("public Home never calls Render for settings", async () => {
+  const home = await source("src/pages/public/HomePage.jsx");
+  assert.doesNotMatch(home, /settingsAPI/);
+  assert.match(home, /publicDataAPI\.getArtworks/);
+});
+
 test("production snapshot generation has a live Render API fallback", async () => {
   const generator = await source("scripts/generate-public-data.mjs");
   assert.match(generator, /DEFAULT_PRODUCTION_API_URL = "https:\/\/artist-portfolio-0kkz\.onrender\.com\/api"/);
@@ -168,9 +178,12 @@ test("featured artworks stay in one horizontally scrollable row", async () => {
   const [home, styles] = await Promise.all([source("src/pages/public/HomePage.jsx"), source("src/index.css")]);
   assert.match(home, /aria-label="Featured artwork carousel"/);
   assert.match(home, /featured-artworks-carousel flex snap-x snap-mandatory[^\"]*overflow-x-auto/);
+  assert.match(home, /const rawDelta = event\.deltaX \|\| event\.deltaY/);
+  assert.match(home, /event\.preventDefault\(\);/);
   assert.match(home, /lg:w-\[calc\(\(100%_-_4rem\)\/3\)\]/);
   assert.doesNotMatch(home, /grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 md:gap-10/);
   assert.match(styles, /\.featured-artworks-carousel\s*\{[^}]*scrollbar-width: none;/s);
+  assert.match(styles, /\.featured-artworks-carousel\s*\{[^}]*touch-action: pan-x;/s);
   assert.match(styles, /\.featured-artworks-carousel::\-webkit-scrollbar\s*\{[^}]*display: none;/s);
 });
 

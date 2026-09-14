@@ -2,7 +2,7 @@
 // Single artwork detail page with gallery and inquiry form.
 
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import PublicLayout from "../../components/public/PublicLayout";
 import BackButton from "../../components/shared/BackButton";
 import { publicDataAPI } from "../../services/publicData";
@@ -26,6 +26,14 @@ const emptyInquiryForm = {
 
 const ArtworkDetailPage = () => {
   const { id } = useParams();
+  const location = useLocation();
+  const returnFrom = location.state?.from;
+  const returnPath = returnFrom === "home" ? "/" : "/gallery";
+  const returnLabel = returnFrom === "home"
+    ? "Back to Home"
+    : returnFrom === "gallery"
+      ? "Back to Gallery"
+      : "Go Back";
   const [artwork, setArtwork] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeImage, setActiveImage] = useState(0);
@@ -160,8 +168,8 @@ const ArtworkDetailPage = () => {
       <PublicLayout>
         <div className="pt-20 lg:pt-0 bg-white min-h-screen">
           <div className="container-site py-12">
-            <BackButton fallbackTo="/gallery" ariaLabel="Back to Gallery" className="mb-6">
-              Back to Gallery
+            <BackButton fallbackTo={returnPath} ariaLabel={returnLabel} className="mb-6">
+              {returnLabel}
             </BackButton>
 
             <div className="min-h-[50vh] flex items-center justify-center">
@@ -193,8 +201,8 @@ const ArtworkDetailPage = () => {
     <PublicLayout>
       <div className="artwork-detail-page bg-white">
         <div className="container-site artwork-detail-shell">
-          <BackButton fallbackTo="/gallery" ariaLabel="Back to Gallery" className="mb-6">
-            Back to Gallery
+          <BackButton fallbackTo={returnPath} ariaLabel={returnLabel} className="mb-6">
+            {returnLabel}
           </BackButton>
 
           <nav className="mb-8 text-sm text-slate/60 font-label">

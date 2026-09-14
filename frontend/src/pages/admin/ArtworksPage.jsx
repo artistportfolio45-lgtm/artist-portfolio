@@ -42,6 +42,8 @@ const ArtworksPage = () => {
   const bulkDeleteLockRef = useRef(false);
   const bulkDeleteJobRef = useRef(null);
   const listStateRef = useRef({ search, availability, sort, page });
+  const initialListStateHydratedRef = useRef(false);
+  const listScrollRestoredRef = useRef(false);
 
   useEffect(() => {
     const nextState = { search, availability, sort, page };
@@ -50,9 +52,19 @@ const ArtworksPage = () => {
   }, [availability, page, search, sort]);
 
   useEffect(() => {
+    if (loading || listScrollRestoredRef.current) return undefined;
+    listScrollRestoredRef.current = true;
     const savedScroll = Number(savedListState.current.scrollY);
-    if (savedScroll > 0) window.requestAnimationFrame(() => window.scrollTo(0, savedScroll));
-    return () => sessionStorage.setItem(LIST_STATE_KEY, JSON.stringify({ ...listStateRef.current, scrollY: window.scrollY }));
+    const frame = savedScroll > 0
+      ? window.requestAnimationFrame(() => window.scrollTo(0, savedScroll))
+      : null;
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [artworks.length, loading]);
+
+  useEffect(() => () => {
+    sessionStorage.setItem(LIST_STATE_KEY, JSON.stringify({ ...listStateRef.current, scrollY: window.scrollY }));
   }, []);
 
   useEffect(() => {
@@ -83,6 +95,10 @@ const ArtworksPage = () => {
   }, []);
 
   useEffect(() => {
+    if (!initialListStateHydratedRef.current) {
+      initialListStateHydratedRef.current = true;
+      return;
+    }
     setPage(1);
   }, [search, availability, sort]);
 

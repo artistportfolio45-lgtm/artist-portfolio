@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from "react";
 import { settingsAPI } from "../services/api";
-import { publicDataAPI } from "../services/publicData";
+import { publicDataAPI, PUBLIC_PORTFOLIO_UPDATED_EVENT } from "../services/publicData";
 
 // Simple module-level cache to avoid refetching on every mount
 let cachedSettings = null;
@@ -32,7 +32,12 @@ export const useSettings = () => {
         setLoading(false);
       }
     };
+    const handlePublicPortfolioUpdated = (event) => {
+      const nextSettings = event.detail?.settings;
+      if (nextSettings) publishSettings(nextSettings);
+    };
     window.addEventListener(SETTINGS_CHANGED_EVENT, handleSettingsChanged);
+    window.addEventListener(PUBLIC_PORTFOLIO_UPDATED_EVENT, handlePublicPortfolioUpdated);
 
     if (cachedSettings) {
       setSettings(cachedSettings);
@@ -64,6 +69,7 @@ export const useSettings = () => {
     return () => {
       active = false;
       window.removeEventListener(SETTINGS_CHANGED_EVENT, handleSettingsChanged);
+      window.removeEventListener(PUBLIC_PORTFOLIO_UPDATED_EVENT, handlePublicPortfolioUpdated);
     };
   }, []);
 

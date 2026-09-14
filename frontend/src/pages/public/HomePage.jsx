@@ -1,7 +1,7 @@
 // pages/public/HomePage.jsx
 // Landing page: hero + featured artworks + about preview + CTA
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import { Link } from "react-router-dom";
 import PublicLayout from "../../components/public/PublicLayout";
 import ArtworkCard from "../../components/public/ArtworkCard";
@@ -11,7 +11,7 @@ import HomeHero from "../../components/public/HomeHero";
 import { publicDataAPI } from "../../services/publicData";
 import { subscribeToArtworkRefresh } from "../../services/artworkRefresh";
 import { useSettings } from "../../hooks/useSettings";
-import { settingsAPI } from "../../services/api";
+import { clearHomeRestoreState, readHomeRestoreState, saveHomeRestoreState } from "../../utils/homeRestore";
 
 const HomePage = () => {
   const { settings } = useSettings();
@@ -36,24 +36,14 @@ const HomePage = () => {
       publicDataAPI.getArtworks({ featured: "true", limit: 6 }),
       publicDataAPI.getArtworks(recentAdditionsParams),
       publicDataAPI.getProfile(),
-      settingsAPI.get(),
     ])
-      .then(([featuredRes, latestRes, profileRes, settingsRes]) => {
+      .then(([featuredRes, latestRes, profileRes]) => {
         if (requestId !== requestIdRef.current) return;
-        const liveRecentIds = settingsRes.status === "fulfilled"
-          ? settingsRes.value.data?.settings?.recentAdditionsArtworkIds
-          : null;
         if (featuredRes.status === "fulfilled") {
           setFeatured(featuredRes.value.items || []);
         }
 
-        if (Array.isArray(liveRecentIds) && liveRecentIds.length) {
-          publicDataAPI.getArtworks({ ids: liveRecentIds, limit: 10 }).then((result) => {
-            if (requestId === requestIdRef.current) {
-              setLatestArtworks(result.items || []);
-            }
-          });
-        } else if (latestRes.status === "fulfilled") {
+        if (latestRes.status === "fulfilled") {
           setLatestArtworks(latestRes.value.items || []);
         }
 
@@ -74,6 +64,57 @@ const HomePage = () => {
     fetchHomeData();
     return subscribeToArtworkRefresh(fetchHomeData);
   }, [fetchHomeData]);
+
+  const featuredCarouselRef = useRef(null);
+  const homeRestoreRequestedRef = useRef(false);
+
+  const saveHomePosition = useCallback(() => {
+    saveHomeRestoreState({
+      scrollY: window.scrollY,
+      featuredScrollLeft: featuredCarouselRef.current?.scrollLeft || 0,
+    });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (featuredLoading || featured.length === 0 || homeRestoreRequestedRef.current) return;
+    const saved = readHomeRestoreState();
+    if (!saved) return;
+
+    homeRestoreRequestedRef.current = true;
+    const frame = requestAnimationFrame(() => {
+      window.scrollTo({ top: Math.max(0, Number(saved.scrollY) || 0), left: 0, behavior: "auto" });
+      if (featuredCarouselRef.current) {
+        featuredCarouselRef.current.scrollLeft = Math.max(0, Number(saved.featuredScrollLeft) || 0);
+      }
+      clearHomeRestoreState();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [featured.length, featuredLoading]);
+
+  useEffect(() => {
+    const carousel = featuredCarouselRef.current;
+    if (!carousel || featuredLoading || featured.length === 0) return undefined;
+
+    const handleFeaturedWheel = (event) => {
+      // The carousel owns wheel movement while the pointer is over it. This
+      // prevents a horizontal mouse/trackpad gesture from also moving the
+      // document vertically. Outside this element, the page remains native.
+      const rawDelta = event.deltaX || event.deltaY;
+      if (!rawDelta) return;
+      const delta = event.deltaMode === 1 ? rawDelta * 16 : rawDelta;
+      const maxScrollLeft = carousel.scrollWidth - carousel.clientWidth;
+      event.preventDefault();
+      carousel.scrollLeft = Math.max(
+        0,
+        Math.min(maxScrollLeft, carousel.scrollLeft + delta),
+      );
+    };
+
+    // A direct non-passive listener is required for preventDefault() to keep
+    // document scrolling outside this horizontal interaction.
+    carousel.addEventListener("wheel", handleFeaturedWheel, { passive: false });
+    return () => carousel.removeEventListener("wheel", handleFeaturedWheel);
+  }, [featured.length, featuredLoading]);
 
   return (
     <PublicLayout>
@@ -101,6 +142,7 @@ const HomePage = () => {
             </div>
           ) : (
             <div
+              ref={featuredCarouselRef}
               className="featured-artworks-carousel flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-4 md:gap-4"
               aria-label="Featured artwork carousel"
             >
@@ -111,6 +153,8 @@ const HomePage = () => {
                     variant="featured"
                     priority={index < 3}
                     onPreview={setFeaturedPreview}
+                    onNavigate={saveHomePosition}
+                    navigationState={{ from: "home", returnTo: "/" }}
                   />
                 </div>
               ))}
@@ -147,6 +191,8 @@ const HomePage = () => {
             loading={latestLoading}
             skeletonCount={9}
             priorityCount={3}
+            onNavigate={saveHomePosition}
+            navigationState={{ from: "home", returnTo: "/" }}
             emptyState={
               <div className="py-16 text-center text-slate/80">
                 <p className="mb-2 font-display text-2xl">No artworks uploaded yet</p>

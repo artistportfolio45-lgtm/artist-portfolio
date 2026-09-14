@@ -67,12 +67,14 @@ const AboutPage = () => {
   const location = useLocation();
   const draftPreview = new URLSearchParams(location.search).get("preview") === "draft";
 
-  const loadAbout = () => {
+  const loadAbout = (allowRenderFallback = false) => {
     setLoading(true);
     setError("");
     const request = draftPreview
       ? aboutAdminAPI.get().then((response) => response.data.aboutPage?.draft)
-      : publicDataAPI.getAbout();
+      : allowRenderFallback
+        ? publicDataAPI.retry().then((portfolio) => portfolio.about)
+        : publicDataAPI.getAbout();
     request
       .then((data) => {
         setAbout(data || null);
@@ -96,7 +98,7 @@ const AboutPage = () => {
   }, [about]);
 
   if (loading) return <PublicLayout><PageLoader /></PublicLayout>;
-  if (!about) return <PublicLayout><main className="flex min-h-[65vh] items-center justify-center px-5 py-24 text-center"><div><h1 className="font-display text-4xl font-light text-charcoal">About page unavailable</h1><p className="mt-4 text-sm text-slate/60">{error}</p><button type="button" className="btn-secondary mt-6" onClick={loadAbout}>Retry</button></div></main></PublicLayout>;
+  if (!about) return <PublicLayout><main className="flex min-h-[65vh] items-center justify-center px-5 py-24 text-center"><div><h1 className="font-display text-4xl font-light text-charcoal">About page unavailable</h1><p className="mt-4 text-sm text-slate/60">{error}</p><button type="button" className="btn-secondary mt-6" onClick={() => loadAbout(true)}>Retry</button></div></main></PublicLayout>;
   const page = about;
   const heroImage = page.hero?.backgroundImage;
   const closingImage = page.closingCta?.backgroundImage;
