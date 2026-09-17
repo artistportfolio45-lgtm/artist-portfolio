@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
 import AdminLayout from "../../components/admin/AdminLayout";
 import LoadingSpinner from "../../components/shared/LoadingSpinner";
@@ -38,6 +38,7 @@ const indiaDate = (date) => {
 const imageOf = (artwork) => artwork.images?.[0]?.url || artwork.image || "";
 
 const UploadHistoryPage = () => {
+  const location = useLocation();
   const [data, setData] = useState({ artworks: [], pagination: {} });
   const [batches, setBatches] = useState([]);
   const [filters, setFilters] = useState({ search: "", status: "", batchId: "", startDate: "", endDate: "" });
@@ -55,6 +56,11 @@ const UploadHistoryPage = () => {
   const [historyBatchToDelete, setHistoryBatchToDelete] = useState(null);
   const [deletingBatchHistory, setDeletingBatchHistory] = useState(false);
   const selectPageRef = useRef(null);
+  const artworkReturnState = {
+    from: "admin",
+    returnTo: `${location.pathname}${location.search}`,
+    returnState: { restoreScroll: true },
+  };
 
   useEffect(() => {
     if (selectedIds.size) localStorage.setItem(DELETE_SELECTION_KEY, JSON.stringify([...selectedIds]));
@@ -384,7 +390,7 @@ const UploadHistoryPage = () => {
                       <td className="whitespace-nowrap p-4 text-slate/65">{dateFormat(artwork.createdAt)}</td>
                       <td className="p-4 text-xs text-slate/60">{artwork.uploadBatchId ? artwork.uploadBatchId.slice(0, 8) : "Older upload"}</td>
                       <td className="p-4"><span className={artwork.uploadStatus === "failed" ? "text-red-600" : "text-green-700"}>{artwork.uploadStatus || "success"}</span></td>
-                      <td className="p-4"><Link className="whitespace-nowrap text-gold hover:underline" to={`/artwork/${artwork._id}`}>View Artwork</Link></td>
+                      <td className="p-4"><Link className="whitespace-nowrap text-gold hover:underline" to={`/artwork/${artwork._id}`} state={artworkReturnState}>View Artwork</Link></td>
                     </tr>
                   ))}
                 </tbody>
@@ -402,7 +408,7 @@ const UploadHistoryPage = () => {
                     <p className="mt-1 text-xs text-slate/55">{dateFormat(artwork.createdAt)}</p>
                     <p className="mt-1 break-all text-xs text-slate/55">{artwork.uploadBatchId ? `Batch ${artwork.uploadBatchId.slice(0, 8)}` : "Older upload"}</p>
                     <p className={artwork.uploadStatus === "failed" ? "mt-2 text-xs text-red-600" : "mt-2 text-xs text-green-700"}>{artwork.uploadStatus || "success"}</p>
-                    <Link className="mt-2 inline-block text-sm text-gold" to={`/artwork/${artwork._id}`}>View Artwork</Link>
+                    <Link className="mt-2 inline-block text-sm text-gold" to={`/artwork/${artwork._id}`} state={artworkReturnState}>View Artwork</Link>
                   </div>
                 </article>
               ))}

@@ -1,6 +1,7 @@
 import api from "./api";
 import { buildArtworkSearchSuggestions } from "../utils/artworkSearch";
 import { queryPublicArtworks } from "../utils/artworkCollection";
+import { publicObjectId } from "../utils/publicArtwork";
 
 const PUBLIC_BLOB_URL = "/api/public-portfolio";
 const PUBLIC_PORTFOLIO_CACHE_KEY = "artist-portfolio:public-portfolio:v1";
@@ -137,7 +138,7 @@ export const normalizePortfolio = (data) => {
     ? {
       ...payload.settings,
       recentAdditionsArtworkIds: Array.isArray(payload.settings.recentAdditionsArtworkIds)
-        ? payload.settings.recentAdditionsArtworkIds.map((id) => String(id))
+        ? payload.settings.recentAdditionsArtworkIds.map(publicObjectId).filter(Boolean)
         : [],
     }
     : null;

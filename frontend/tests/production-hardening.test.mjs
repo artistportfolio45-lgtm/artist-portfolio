@@ -202,6 +202,8 @@ test("artwork image collections use the compact half-gap rhythm at every breakpo
 test("Home requests nine latest artworks to fill three balanced columns", async () => {
   const home = await source("src/pages/public/HomePage.jsx");
   assert.match(home, /\{ limit: 9 \}/);
+  assert.match(home, /limit: selectedRecentArtworkIds\.length/);
+  assert.doesNotMatch(home, /ids: settings\.recentAdditionsArtworkIds, limit: 10/);
   assert.match(home, /skeletonCount=\{9\}/);
 });
 

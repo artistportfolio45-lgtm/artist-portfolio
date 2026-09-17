@@ -2,7 +2,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+const mongoose = require("mongoose");
 const Settings = require("../models/Settings");
+const { sanitizePublicSettings } = require("../utils/publicSnapshot");
 const {
   getOwnedHeroUpload,
   isOwnedHeroUpload,
@@ -33,6 +35,14 @@ test("Home Hero settings default to a safe background with no automatic artwork"
   assert.equal(settings.heroBackgroundSource, "none");
   assert.equal(serialized.heroBackgroundSource, "none");
   assert.equal(serialized.heroBackground, null);
+});
+
+test("public settings serialize Recent Additions ObjectIds as artwork ID strings", () => {
+  const artworkId = new mongoose.Types.ObjectId();
+  const settings = new Settings({ recentAdditionsArtworkIds: [artworkId] });
+  const publicSettings = sanitizePublicSettings(settings);
+
+  assert.deepEqual(publicSettings.recentAdditionsArtworkIds, [artworkId.toString()]);
 });
 
 test("dedicated uploads serialize their owned Cloudinary image", () => {

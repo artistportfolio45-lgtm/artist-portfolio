@@ -30,7 +30,11 @@ const ScrollToTop = () => {
     }
 
     const key = `scroll:${location.pathname}${location.search}`;
-    const savedPosition = navigationType === "POP" ? Number(sessionStorage.getItem(key)) : 0;
+    // Detail-page return links replace the artwork route with their source
+    // route, so they are not a browser POP. Honour their explicit restore
+    // request just as we do a browser Back navigation.
+    const shouldRestorePosition = navigationType === "POP" || location.state?.restoreScroll === true;
+    const savedPosition = shouldRestorePosition ? Number(sessionStorage.getItem(key)) : 0;
     requestAnimationFrame(() => window.scrollTo({ top: Number.isFinite(savedPosition) ? savedPosition : 0, left: 0, behavior: "auto" }));
     return () => sessionStorage.setItem(key, String(window.scrollY));
   }, [navigationType, location.pathname, location.search, location.state]);

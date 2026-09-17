@@ -186,7 +186,7 @@ const ArtworkMasonryItem = ({ artwork, priority = false, galleryRestoreState = n
     restoreFromArtwork: true,
     from: "gallery",
     returnTo: `${galleryRestoreState.pathname}${galleryRestoreState.search || ""}`,
-    returnState: { restoreFromArtwork: true },
+    returnState: { restoreFromArtwork: true, restoreScroll: true },
   } : undefined);
 
   return (

@@ -28,8 +28,11 @@ const HomePage = () => {
     const requestId = ++requestIdRef.current;
     setLatestLoading(true);
     setFeaturedLoading(true);
-    const recentAdditionsParams = settings?.recentAdditionsArtworkIds?.length
-      ? { ids: settings.recentAdditionsArtworkIds, limit: 10 }
+    const selectedRecentArtworkIds = settings?.recentAdditionsArtworkIds || [];
+    const recentAdditionsParams = selectedRecentArtworkIds.length
+      // A deliberate Admin selection is not a preview: request one slot for
+      // every selected artwork so the Home page renders the complete set.
+      ? { ids: selectedRecentArtworkIds, limit: selectedRecentArtworkIds.length }
       : { limit: 9 };
 
     Promise.allSettled([
@@ -154,7 +157,7 @@ const HomePage = () => {
                     priority={index < 3}
                     onPreview={setFeaturedPreview}
                     onNavigate={saveHomePosition}
-                    navigationState={{ from: "home", returnTo: "/" }}
+                    navigationState={{ from: "home", returnTo: "/", returnState: { restoreScroll: true } }}
                   />
                 </div>
               ))}
@@ -192,7 +195,7 @@ const HomePage = () => {
             skeletonCount={9}
             priorityCount={3}
             onNavigate={saveHomePosition}
-            navigationState={{ from: "home", returnTo: "/" }}
+            navigationState={{ from: "home", returnTo: "/", returnState: { restoreScroll: true } }}
             emptyState={
               <div className="py-16 text-center text-slate/80">
                 <p className="mb-2 font-display text-2xl">No artworks uploaded yet</p>

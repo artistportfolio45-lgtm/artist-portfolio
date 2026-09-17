@@ -42,9 +42,32 @@ const removeManagementFields = (value) => {
     .map(([key, entry]) => [key, removeManagementFields(entry)]));
 };
 
+const publicObjectId = (value) => {
+  if (typeof value === "string") return value.trim();
+  if (value && typeof value.toHexString === "function") return value.toHexString();
+  const bytes = Array.isArray(value?.buffer) ? value.buffer : Object.values(value?.buffer || {});
+  if (bytes.length === 12 && bytes.every((byte) => Number.isInteger(Number(byte)) && Number(byte) >= 0 && Number(byte) <= 255)) {
+    return bytes.map((byte) => Number(byte).toString(16).padStart(2, "0")).join("");
+  }
+  return "";
+};
+
 const sanitizePublicSettings = (settings, heroArtwork) => {
   const serialized = serializeSettingsWithHero(settings, heroArtwork);
-  return removeManagementFields(pickFields(serialized, PUBLIC_SETTINGS_FIELDS));
+  const publicSettings = removeManagementFields(pickFields(serialized, PUBLIC_SETTINGS_FIELDS));
+
+  // Mongoose ObjectIds are not guaranteed to retain their JSON transform when
+  // nested in a plain settings object. The public snapshot is consumed by the
+  // browser, where a BSON ObjectId becomes an unusable `{ buffer: ... }`
+  // object. Keep the selection IDs in the same string form as public artwork
+  // `_id` values so Recent Additions can filter correctly.
+  if (Array.isArray(publicSettings.recentAdditionsArtworkIds)) {
+    publicSettings.recentAdditionsArtworkIds = publicSettings.recentAdditionsArtworkIds
+      .map(publicObjectId)
+      .filter(Boolean);
+  }
+
+  return publicSettings;
 };
 
 const sanitizePublicProfile = (profile) => pickFields(toPlainObject(profile), PUBLIC_PROFILE_FIELDS);

@@ -28,11 +28,13 @@ const ArtworkDetailPage = () => {
   const { id } = useParams();
   const location = useLocation();
   const returnFrom = location.state?.from;
-  const returnPath = returnFrom === "home" ? "/" : "/gallery";
+  const returnPath = location.state?.returnTo || (returnFrom === "home" ? "/" : "/gallery");
   const returnLabel = returnFrom === "home"
     ? "Back to Home"
     : returnFrom === "gallery"
       ? "Back to Gallery"
+      : returnFrom === "admin"
+        ? "Back to Admin"
       : "Go Back";
   const [artwork, setArtwork] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -482,10 +484,10 @@ const ArtworkDetailPage = () => {
           }}
         />
       )}
-      {related.length > 0 && <section className="border-t border-charcoal/10 bg-ivory py-12"><div className="container-site"><p className="eyebrow mb-2">Continue exploring</p><h2 className="mb-8 font-display text-3xl font-light">Related artworks</h2><ArtworkMasonry artworks={related} priorityCount={0} /></div></section>}
+      {related.length > 0 && <section className="border-t border-charcoal/10 bg-ivory py-12"><div className="container-site"><p className="eyebrow mb-2">Continue exploring</p><h2 className="mb-8 font-display text-3xl font-light">Related artworks</h2><ArtworkMasonry artworks={related} priorityCount={0} navigationState={location.state} /></div></section>}
       {(neighbors.previous || neighbors.next) && <nav className="border-t border-charcoal/10 bg-white py-8" aria-label="Adjacent artworks"><div className="container-site grid grid-cols-2 gap-4">
-        <div>{neighbors.previous && <Link to={`/artwork/${neighbors.previous._id}`} className="block min-h-11 text-sm text-charcoal hover:text-gold"><span className="block text-xs font-label uppercase tracking-widest text-slate/50">Previous</span>{neighbors.previous.title}</Link>}</div>
-        <div className="text-right">{neighbors.next && <Link to={`/artwork/${neighbors.next._id}`} className="block min-h-11 text-sm text-charcoal hover:text-gold"><span className="block text-xs font-label uppercase tracking-widest text-slate/50">Next</span>{neighbors.next.title}</Link>}</div>
+        <div>{neighbors.previous && <Link to={`/artwork/${neighbors.previous._id}`} state={location.state} className="block min-h-11 text-sm text-charcoal hover:text-gold"><span className="block text-xs font-label uppercase tracking-widest text-slate/50">Previous</span>{neighbors.previous.title}</Link>}</div>
+        <div className="text-right">{neighbors.next && <Link to={`/artwork/${neighbors.next._id}`} state={location.state} className="block min-h-11 text-sm text-charcoal hover:text-gold"><span className="block text-xs font-label uppercase tracking-widest text-slate/50">Next</span>{neighbors.next.title}</Link>}</div>
       </div></nav>}
     </PublicLayout>
   );

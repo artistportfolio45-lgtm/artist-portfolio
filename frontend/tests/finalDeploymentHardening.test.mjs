@@ -39,6 +39,26 @@ test("critical public controls retain accessible names, contrast and touch targe
   assert.match(socialLinks, /min-h-11 min-w-11/);
 });
 
+test("artwork detail returns to its originating Home, Gallery, or Admin view", async () => {
+  const [detail, backButton, home, masonry, uploadHistory, scrollToTop] = await Promise.all([
+    source("src/pages/public/ArtworkDetailPage.jsx"),
+    source("src/components/shared/BackButton.jsx"),
+    source("src/pages/public/HomePage.jsx"),
+    source("src/components/public/ArtworkMasonry.jsx"),
+    source("src/pages/admin/UploadHistoryPage.jsx"),
+    source("src/components/shared/ScrollToTop.jsx"),
+  ]);
+
+  assert.match(home, /returnState: \{ restoreScroll: true \}/);
+  assert.match(masonry, /returnState: \{ restoreFromArtwork: true, restoreScroll: true \}/);
+  assert.match(uploadHistory, /from: "admin"/);
+  assert.match(uploadHistory, /state=\{artworkReturnState\}/);
+  assert.match(scrollToTop, /location\.state\?\.restoreScroll === true/);
+  assert.match(detail, /ArtworkMasonry artworks=\{related\} priorityCount=\{0\} navigationState=\{location\.state\}/);
+  assert.match(detail, /state=\{location\.state\} className="block min-h-11 text-sm text-charcoal hover:text-gold"/);
+  assert.match(backButton, /const returnTo = location\.state\?\.returnTo/);
+});
+
 test("profile and Hero images expose smaller responsive Cloudinary variants", async () => {
   const [navbar, hero] = await Promise.all([
     source("src/components/public/Navbar.jsx"),

@@ -61,7 +61,7 @@ const GalleryPage = () => {
   const requestIdRef = useRef(0);
   const mountedRef = useRef(true);
   const gridRef = useRef(null);
-  const restoreRequestedRef = useRef(false);
+  const [restoreRequested, setRestoreRequested] = useState(false);
   const restorePendingRef = useRef(false);
   const restoreFrameRef = useRef(null);
   const activeArtworkIdRef = useRef("");
@@ -332,7 +332,7 @@ const GalleryPage = () => {
 
   useEffect(() => {
     const restoreState = readGalleryRestoreState();
-    if (!restoreState || restoreRequestedRef.current) return;
+    if (!restoreState || restoreRequested) return;
 
     const restoreFromDetail = shouldRestoreGalleryFromDetail(location.state, document.referrer);
     if (navigationType !== "POP" && !restoreFromDetail) {
@@ -369,11 +369,13 @@ const GalleryPage = () => {
       return next;
     }, { replace: true });
 
-    restoreRequestedRef.current = true;
-  }, [location.pathname, location.search, location.state, navigationType, setSearchParams]);
+    // This must be state rather than a ref. Returning to the same Gallery URL
+    // does not otherwise cause a render after the restore data is prepared.
+    setRestoreRequested(true);
+  }, [location.pathname, location.search, location.state, navigationType, restoreRequested, setSearchParams]);
 
   useEffect(() => {
-    if (!gridRef.current || !restoreRequestedRef.current || !activeArtworkIdRef.current) return;
+    if (!gridRef.current || !restoreRequested || !activeArtworkIdRef.current) return;
     const saved = readGalleryRestoreState();
     const savedPage = normalizeGalleryPage(saved?.page, 1);
     // Do not restore against the initial page while the saved URL/filter state
@@ -389,6 +391,7 @@ const GalleryPage = () => {
         const currentSaved = readGalleryRestoreState();
         window.scrollTo({ top: Math.max(0, Number(currentSaved?.scrollY) || 0), left: 0, behavior: "auto" });
         clearGalleryRestoreState();
+        setRestoreRequested(false);
       });
       return;
     }
@@ -405,10 +408,11 @@ const GalleryPage = () => {
       window.scrollTo({ top: targetY, behavior: "auto", left: 0 });
       restorePendingRef.current = false;
       clearGalleryRestoreState();
+      setRestoreRequested(false);
     };
 
     requestAnimationFrame(() => restorePosition());
-  }, [artworks, loading, location.search, page]);
+  }, [artworks, loading, location.search, page, restoreRequested]);
 
   useEffect(() => {
     const resultPage = normalizeGalleryPage(pagination.page, 0);
