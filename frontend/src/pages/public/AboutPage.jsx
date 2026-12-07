@@ -103,7 +103,8 @@ const AboutPage = () => {
   const page = about;
   const heroImage = page.hero?.backgroundImage;
   const closingImage = page.closingCta?.backgroundImage;
-  const pdfUrl = new URL(`${import.meta.env.BASE_URL}biography.pdf`, window.location.origin).href;
+  const pdfUrl = "https://drive.google.com/file/d/1peJZ9MG_PYjEsTATYAXRwzMsDzHq4I8O/view?usp=sharing";
+  const additionalPdfUrl = "https://drive.google.com/file/d/1KEZUTv0_EnsVT_1xkJ07CzA03yXq7gcT/view?usp=sharing";
 
   return <PublicLayout><main className="about-retrospective overflow-hidden bg-[#f5f0e7] text-charcoal">
     {page.hero?.visible !== false && <section className="relative flex min-h-[78vh] items-end bg-charcoal pt-32 md:min-h-[86vh] lg:pt-16">{heroImage?.url && <Media image={heroImage} width={2000} className="absolute inset-0 h-full w-full object-cover" eager />}<div className="absolute inset-0 bg-gradient-to-t from-black via-black/45 to-black/20" /><div className="container-site relative z-10 pb-14 text-white md:pb-20 lg:pb-24"><p className="text-xs uppercase tracking-[0.32em] text-gold-light">{page.hero.eyebrow}</p><h1 className="mt-5 max-w-5xl text-5xl font-light leading-[0.94] sm:text-6xl md:text-8xl lg:text-[7rem]">{page.hero.name}</h1><p className="mt-7 text-sm uppercase tracking-[0.16em] text-white/75 md:text-base">{page.hero.roles}</p><p className="mt-6 max-w-2xl text-base font-light leading-7 text-white/80 md:text-lg">{page.hero.introduction}</p>{page.hero.showCollectionButton && <Link to="/gallery" className="mt-8 inline-block border border-white/60 px-6 py-3 text-xs uppercase tracking-[0.2em] transition hover:bg-white hover:text-black">Explore the Collection</Link>}</div></section>}
@@ -116,6 +117,10 @@ const AboutPage = () => {
       <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 border-t border-black/15 pt-10 sm:flex-row sm:items-center">
         <QRCodeCanvas value={pdfUrl} size={180} level="H" marginSize={4} aria-label="QR code linking to the biography PDF" />
         <div><h2 id="biography-pdf-heading" className="text-2xl font-light">Read the biography</h2><p className="mt-3 text-sm leading-6 text-slate/70">Scan the QR code to open the biography on your phone.</p><a href={pdfUrl} className="mt-4 inline-block border-b border-gold pb-1 text-sm">View biography PDF</a></div>
+      </div>
+      <div className="mx-auto mt-10 flex max-w-6xl flex-col items-start gap-6 border-t border-black/15 pt-10 sm:flex-row sm:items-center">
+        <QRCodeCanvas value={additionalPdfUrl} size={180} level="H" marginSize={4} aria-label="QR code linking to Biography 2" />
+        <div><h2 className="text-2xl font-light">Read the Biography 2</h2><p className="mt-3 text-sm leading-6 text-slate/70">Scan the QR code to open the document on your phone.</p><a href={additionalPdfUrl} className="mt-4 inline-block border-b border-gold pb-1 text-sm">View Biography 2 PDF</a></div>
       </div>
     </section>
 
